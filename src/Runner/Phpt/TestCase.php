@@ -494,15 +494,7 @@ final class TestCase implements Reorderable, SelfDescribing, Test
         }
 
         if (isset($sections['ARGS'])) {
-            $arguments = array_values(
-                array_filter(
-                    explode(
-                        ' ',
-                        $sections['ARGS'],
-                    ),
-                    static fn (string $arg): bool => $arg !== '',
-                ),
-            );
+            $arguments = Arguments::fromString($sections['ARGS'])->toArray();
         }
 
         if (CodeCoverage::instance()->isActive()) {
