@@ -66,6 +66,7 @@ use PHPUnit\Framework\Test;
 use PHPUnit\Framework\TestRunner\NestedTestRunGuard;
 use PHPUnit\Runner\CodeCoverage;
 use PHPUnit\Runner\Exception;
+use PHPUnit\Runner\Exception\CodeFileAlreadyExistsException;
 use PHPUnit\Runner\TimeLimit\TimeLimitExceededException;
 use PHPUnit\Runner\TimeLimit\TimeLimitHandler;
 use PHPUnit\TestRunner\TestResult\Facade as TestResultFacade;
@@ -377,12 +378,31 @@ final class TestCase implements Reorderable, SelfDescribing, Test
             $fileExternalPath = $sections['FILE_EXTERNAL_PATH'];
         }
 
-        $code                 = (new Renderer)->render($fileExternalPath, $sections['FILE']);
+        $codeFile             = null;
+        $code                 = $sections['FILE'];
         $xfail                = false;
         $environmentVariables = [];
         $phpSettings          = $parser->parseIniSection($this->settings(CodeCoverage::instance()->isActive()));
         $input                = null;
         $arguments            = [];
+
+        if ($this->runsPhptTestsLikePhpSrc()) {
+            // The code of the --FILE-- section is executed from a file, the
+            // way run-tests.php of php-src does it: the code then sees the
+            // path of that file as its __FILE__ and the directory of the PHPT
+            // file as its __DIR__, and a file that is required with a path
+            // relative to that directory is found.
+            if (isset($sections['FILE_EXTERNAL_PATH'])) {
+                // The code comes from another file: __FILE__ and __DIR__ are
+                // replaced so that they point to that file.
+                $code = (new Renderer)->render($fileExternalPath, $sections['FILE']);
+            }
+
+            // Otherwise, PHP resolves __FILE__ and __DIR__ on its own, because
+            // the code is executed from a file.
+        } else {
+            $code = (new Renderer)->render($fileExternalPath, $sections['FILE']);
+        }
 
         $emitter->testPrepared($this->valueObjectForEvents());
 
@@ -511,6 +531,25 @@ final class TestCase implements Reorderable, SelfDescribing, Test
             // @codeCoverageIgnoreEnd
         }
 
+        if ($this->runsPhptTestsLikePhpSrc()) {
+            $codeFile = CodeFile::forFileSection($this->filename);
+
+            if ($codeFile->exists()) {
+                $emitter->testErrored(
+                    $this->valueObjectForEvents(),
+                    ThrowableBuilder::from(
+                        new CodeFileAlreadyExistsException($codeFile->path()),
+                    ),
+                );
+
+                $emitter->testFinished($this->valueObjectForEvents(), 0);
+
+                return;
+            }
+
+            $codeFile->write($code);
+        }
+
         $jobResult = yield new Job(
             $code,
             ChildProcessReason::PhptTest,
@@ -519,7 +558,12 @@ final class TestCase implements Reorderable, SelfDescribing, Test
             $arguments,
             $input,
             true,
+            false,
+            $codeFile?->path(),
+            $codeFile?->workingDirectory(),
         );
+
+        $codeFile?->remove();
 
         $emitter->childProcessFinished(ChildProcessReason::PhptTest, $jobResult->stdout(), $jobResult->stderr(), $jobResult->exitCode(), $jobResult->signal());
 
@@ -728,11 +772,32 @@ final class TestCase implements Reorderable, SelfDescribing, Test
         $skipIfCode = (new Renderer)->render($this->filename, $sections['SKIPIF']);
 
         if ($this->shouldRunInSubprocess($sections, $skipIfCode)) {
+            $skipIfCodeFile = null;
+
+            if ($this->runsPhptTestsLikePhpSrc()) {
+                $skipIfCodeFile = CodeFile::forSkipIfSection($this->filename);
+
+                if ($skipIfCodeFile->exists()) {
+                    $skipIfCodeFile = null;
+                } else {
+                    $skipIfCodeFile->write($skipIfCode);
+                }
+            }
+
             $jobResult = yield new Job(
                 $skipIfCode,
                 ChildProcessReason::PhptSkipIfSection,
                 $this->stringifyIni($settings),
+                [],
+                [],
+                null,
+                false,
+                false,
+                $skipIfCodeFile?->path(),
+                $skipIfCodeFile?->workingDirectory(),
             );
+
+            $skipIfCodeFile?->remove();
 
             $output = $jobResult->stdout();
 
@@ -842,6 +907,17 @@ final class TestCase implements Reorderable, SelfDescribing, Test
     }
 
     /**
+     * Whether the PHPT test is executed the way run-tests.php of php-src
+     * executes it: the code of the --FILE--, --SKIPIF-- and --CLEAN--
+     * sections is written to a file next to the PHPT file and executed from
+     * that file.
+     */
+    private function runsPhptTestsLikePhpSrc(): bool
+    {
+        return ConfigurationRegistry::get()->phptRunFromFile();
+    }
+
+    /**
      * @param array<non-empty-string, string> $sections
      */
     private function shouldRunInSubprocess(array $sections, string $cleanCode): bool
@@ -920,11 +996,32 @@ final class TestCase implements Reorderable, SelfDescribing, Test
         $cleanCode = (new Renderer)->render($this->filename, $sections['CLEAN']);
 
         if ($this->shouldRunInSubprocess($sections, $cleanCode)) {
+            $cleanCodeFile = null;
+
+            if ($this->runsPhptTestsLikePhpSrc()) {
+                $cleanCodeFile = CodeFile::forCleanSection($this->filename);
+
+                if ($cleanCodeFile->exists()) {
+                    $cleanCodeFile = null;
+                } else {
+                    $cleanCodeFile->write($cleanCode);
+                }
+            }
+
             $jobResult = yield new Job(
                 $cleanCode,
                 ChildProcessReason::PhptCleanSection,
                 $this->settings($collectCoverage),
+                [],
+                [],
+                null,
+                false,
+                false,
+                $cleanCodeFile?->path(),
+                $cleanCodeFile?->workingDirectory(),
             );
+
+            $cleanCodeFile?->remove();
 
             $output = $jobResult->stdout();
 

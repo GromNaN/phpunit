@@ -67,6 +67,8 @@
 [33mExecution:[0m
 
   [32m--process-isolation                 [0m Run each test in a separate PHP process
+  [32m--phpt-run-from-file                [0m Execute the code of a PHPT test from a
+                                       file, the way run-tests.php does
   [32m--parallel [36m<n>[0m                      [0m Run test classes in parallel using <n>
                                        worker processes ("auto" for one worker
                                        process per available CPU core)

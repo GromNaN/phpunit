@@ -49,13 +49,20 @@ final readonly class Job
     private bool $requiresXdebug;
 
     /**
+     * @var ?non-empty-string
+     */
+    private ?string $codeFile;
+    private ?string $workingDirectory;
+
+    /**
      * @param non-empty-string       $code
      * @param list<string>           $phpSettings
      * @param array<string, string>  $environmentVariables
      * @param list<non-empty-string> $arguments
      * @param ?non-empty-string      $input
+     * @param ?non-empty-string      $codeFile
      */
-    public function __construct(string $code, ChildProcessReason $reason, array $phpSettings = [], array $environmentVariables = [], array $arguments = [], ?string $input = null, bool $redirectErrors = false, bool $requiresXdebug = false)
+    public function __construct(string $code, ChildProcessReason $reason, array $phpSettings = [], array $environmentVariables = [], array $arguments = [], ?string $input = null, bool $redirectErrors = false, bool $requiresXdebug = false, ?string $codeFile = null, ?string $workingDirectory = null)
     {
         $this->code                 = $code;
         $this->reason               = $reason;
@@ -65,6 +72,8 @@ final readonly class Job
         $this->input                = $input;
         $this->redirectErrors       = $redirectErrors;
         $this->requiresXdebug       = $requiresXdebug;
+        $this->codeFile             = $codeFile;
+        $this->workingDirectory     = $workingDirectory;
     }
 
     /**
@@ -73,6 +82,25 @@ final readonly class Job
     public function code(): string
     {
         return $this->code;
+    }
+
+    /**
+     * The file the code of this job is written to and executed from, if the
+     * code is not piped through the standard input of the child process.
+     *
+     * @return ?non-empty-string
+     */
+    public function codeFile(): ?string
+    {
+        return $this->codeFile;
+    }
+
+    /**
+     * The directory the child process runs from.
+     */
+    public function workingDirectory(): ?string
+    {
+        return $this->workingDirectory;
     }
 
     public function reason(): ChildProcessReason
