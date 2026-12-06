@@ -47,6 +47,7 @@ Selection:
 Execution:
 
   --process-isolation                  Run each test in a separate PHP process
+  --phpt-run-from-file                 Execute the code of a PHPT test from a file, the way run-tests.php does
   --parallel <n>                       Run test classes in parallel using <n> worker processes ("auto" for one worker process per available CPU core)
   --recycle-workers-after <n>          Replace a parallel worker process with a fresh one after it has run <n> test classes (0 for never)
   --globals-backup                     Backup and restore $GLOBALS for each test

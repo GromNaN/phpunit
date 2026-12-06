@@ -140,6 +140,7 @@ final class Builder
         'order-by=',
         'process-isolation',
         'parallel=',
+        'phpt-run-from-file',
         'recycle-workers-after=',
         'property-examples=',
         'property-examples-multiplier=',
@@ -340,6 +341,7 @@ final class Builder
         $explainImpacted                          = false;
         $impactedBy                               = null;
         $impactedByFile                           = null;
+        $phptRunFromFile                          = null;
         $checkPhpConfiguration                    = false;
         $checkVersion                             = false;
         $colors                                   = null;
@@ -951,6 +953,11 @@ final class Builder
 
                 case '--process-isolation':
                     $processIsolation = true;
+
+                    break;
+
+                case '--phpt-run-from-file':
+                    $phptRunFromFile = true;
 
                     break;
 
@@ -1838,6 +1845,7 @@ final class Builder
             $impactedByFile,
             $numberOfParallelWorkers,
             $numberOfTestClassesBeforeWorkerRecycling,
+            $phptRunFromFile,
         );
     }
 

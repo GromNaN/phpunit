@@ -250,13 +250,24 @@ final readonly class JobRunner
      */
     private function startOneShotProcess(Job $job, bool $captureOutputInFiles): RunningJob
     {
-        $temporaryFile = null;
+        $file  = null;
+        $stdin = $job->code();
 
-        if ($job->hasInput()) {
-            $temporaryFile = tempnam(sys_get_temp_dir(), 'phpunit_');
+        if ($job->codeFile() !== null) {
+            // The code of the job has been written to a file by the caller:
+            // the child process executes that file, and its standard input
+            // carries the input of the job, if it has one.
+            $file = $job->codeFile();
 
-            if ($temporaryFile === false ||
-                file_put_contents($temporaryFile, $job->code()) === false) {
+            $stdin = $job->hasInput() ? $job->input() : '';
+        } elseif ($job->hasInput()) {
+            // The code of the job is executed from a temporary file, so that
+            // the standard input of the child process remains free for the
+            // input of the job.
+            $file = tempnam(sys_get_temp_dir(), 'phpunit_');
+
+            if ($file === false ||
+                file_put_contents($file, $job->code()) === false) {
                 // @codeCoverageIgnoreStart
                 throw new PhpProcessException(
                     'Unable to write temporary file',
@@ -264,23 +275,14 @@ final readonly class JobRunner
                 // @codeCoverageIgnoreEnd
             }
 
-            $job = new Job(
-                $job->input(),
-                $job->reason(),
-                $job->phpSettings(),
-                $job->environmentVariables(),
-                $job->arguments(),
-                null,
-                $job->redirectErrors(),
-                $job->requiresXdebug(),
-            );
+            $stdin = $job->input();
         }
 
-        assert($temporaryFile !== '');
+        assert($file !== '');
 
-        $running = $this->startProcess($job, $temporaryFile, $captureOutputInFiles);
+        $running = $this->startProcess($job, $file, $captureOutputInFiles);
 
-        $running->write($job->code());
+        $running->write($stdin);
         $running->closeStdin();
 
         return $running;
@@ -350,7 +352,7 @@ final readonly class JobRunner
             $this->buildCommand($job, $temporaryFile),
             $pipeSpec,
             $pipes,
-            null,
+            $job->workingDirectory(),
             $environmentVariables,
         );
 

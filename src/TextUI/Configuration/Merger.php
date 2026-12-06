@@ -105,6 +105,12 @@ final readonly class Merger
             $deriveTestImpactDataFromCoverageTargets = $xmlConfiguration->phpunit()->deriveTestImpactDataFromCoverageTargets();
         }
 
+        if ($cliConfiguration->hasPhptRunFromFile()) {
+            $phptRunFromFile = $cliConfiguration->phptRunFromFile();
+        } else {
+            $phptRunFromFile = $xmlConfiguration->phpunit()->phptRunFromFile();
+        }
+
         /*
          * Working out what each test depends on from the code coverage targets
          * it declares is a way of recording test impact data, and not
@@ -1656,6 +1662,7 @@ final readonly class Merger
             $xmlConfiguration->testImpactAnalysis(),
             $numberOfParallelWorkers,
             $numberOfTestClassesBeforeWorkerRecycling,
+            $phptRunFromFile,
         );
     }
 

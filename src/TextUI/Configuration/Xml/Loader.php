@@ -1332,6 +1332,7 @@ final readonly class Loader
             $this->parseBooleanAttribute($documentElement, 'recordTestImpactData', false),
             $this->parseBooleanAttribute($documentElement, 'deriveTestImpactDataFromCoverageTargets', false),
             $this->parseNonNegativeIntegerAttribute($documentElement, 'numberOfTestClassesBeforeWorkerRecycling', 0),
+            $this->parseBooleanAttribute($documentElement, 'phptRunFromFile', false),
         );
     }
 
